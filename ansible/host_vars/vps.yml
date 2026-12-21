@@ -1,0 +1,21 @@
+ubtu26cis_level_2: false
+ubtu26cis_sudoers_exclude_nopasswd_list:
+  - claude
+ubtu26cis_sshd_allow_users: "jesus claude"
+
+# Conexiones de salida permitidas. Las del repositorio más el 587, para enviar los avisos por correo.
+ubtu26cis_ufw_allow_out_ports:
+  - port: 53
+    proto: tcp
+  - port: 53
+    proto: udp
+  - port: 80
+    proto: tcp
+  - port: 123
+    proto: udp
+  - port: 443
+    proto: tcp
+  - port: 22
+    proto: tcp
+  - port: 587
+    proto: tcp

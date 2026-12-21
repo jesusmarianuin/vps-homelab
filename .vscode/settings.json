@@ -1,0 +1,11 @@
+{
+  "github.copilot.chat.commitMessageGeneration.instructions": [
+    {
+      "text": "Follow the Conventional Commits specification: type(optional scope): description. Allowed types: init, feat, fix, refactor, security, docs, style, test, ci, chore, revert. Use feat for installation and maintenance steps, even when they are documentation. Write the description in English, in the imperative mood (\"add\", not \"added\" or \"adds\"). Keep the subject line to 72 characters or fewer. Output only the subject line, with no body."
+    }
+  ],
+  "files.watcherExclude": {
+    "knowledge-base/*/*/**": true
+  },
+  "git.detectSubmodules": false
+}

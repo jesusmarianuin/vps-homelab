@@ -1,0 +1,13 @@
+[submodule "knowledge-base/ansible-lockdown/UBUNTU26-CIS"]
+	path = knowledge-base/ansible-lockdown/UBUNTU26-CIS
+	url = https://github.com/ansible-lockdown/UBUNTU26-CIS.git
+[submodule "knowledge-base/konstruktoid/ansible-role-hardening"]
+	path = knowledge-base/konstruktoid/ansible-role-hardening
+	url = https://github.com/konstruktoid/ansible-role-hardening.git
+[submodule "knowledge-base/bunkerity/bunkerweb"]
+	path = knowledge-base/bunkerity/bunkerweb
+	url = https://github.com/bunkerity/bunkerweb.git
+	shallow = true
+[submodule "knowledge-base/ansible-lockdown/UBUNTU26-CIS-Audit"]
+	path = knowledge-base/ansible-lockdown/UBUNTU26-CIS-Audit
+	url = https://github.com/ansible-lockdown/UBUNTU26-CIS-Audit.git

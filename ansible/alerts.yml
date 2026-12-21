@@ -1,0 +1,104 @@
+# Avisos por correo desde el VPS, enviados con mi cuenta de Gmail.
+# Pide el correo y la contraseña de aplicación al lanzarlo: no se guardan en el repositorio.
+- name: Avisos por correo
+  hosts: vps
+  become: true
+  vars_prompt:
+    - name: alert_email
+      prompt: "Correo de Gmail (envía y recibe los avisos)"
+      private: false
+    - name: gmail_app_password
+      prompt: "Contraseña de aplicación de Gmail"
+      private: true
+
+  tasks:
+    - name: Instalar msmtp, que envía el correo a través de Gmail
+      ansible.builtin.apt:
+        name: [msmtp, msmtp-mta]
+        update_cache: true
+
+    - name: Configurar la cuenta de Gmail
+      ansible.builtin.copy:
+        dest: /etc/msmtprc
+        content: |
+          defaults
+          auth on
+          tls on
+          tls_trust_file /etc/ssl/certs/ca-certificates.crt
+          logfile /var/log/msmtp.log
+
+          account gmail
+          host smtp.gmail.com
+          port 587
+          from {{ alert_email }}
+          user {{ alert_email }}
+          password {{ gmail_app_password }}
+
+          account default : gmail
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    - name: Permitir la salida por el puerto de correo (587) en el cortafuegos
+      community.general.ufw:
+        rule: allow
+        direction: out
+        port: "587"
+        proto: tcp
+
+    - name: Avisar por correo si falla una actualización automática
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/53-mail
+        content: |
+          Unattended-Upgrade::Mail "{{ alert_email }}";
+          Unattended-Upgrade::MailReport "only-on-error";
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Crear el script que avisa si la auditoría CIS tiene más fallos que la anterior
+      ansible.builtin.copy:
+        dest: /usr/local/bin/cis-audit-alert
+        content: |
+          #!/bin/bash
+          # Compara los fallos de las dos últimas auditorías semanales y avisa si suben.
+          set -u
+          summary() { grep -E 'summary-line.*Count:.*Failed' "$1" | cut -d'"' -f4; }
+          failed() { summary "$1" | sed -E 's/.*Failed: ([0-9]+).*/\1/'; }
+
+          last=$(ls -t /opt/audit_*.json 2>/dev/null | sed -n 1p)
+          prev=$(ls -t /opt/audit_*.json 2>/dev/null | sed -n 2p)
+          [ -n "$last" ] && [ -n "$prev" ] || exit 0
+
+          now=$(failed "$last")
+          before=$(failed "$prev")
+          if [ "${now:-0}" -gt "${before:-0}" ]; then
+            printf 'Subject: [VPS homelab] Auditoria CIS: mas fallos\n\nLa auditoria CIS semanal tiene mas fallos que la anterior.\n\nAntes: %s\nAhora: %s\n\nVolver a aplicar el paso 03.\n' \
+              "$(summary "$prev")" "$(summary "$last")" | /usr/sbin/sendmail {{ alert_email }}
+          fi
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Crear la carpeta de ajustes del servicio de auditoría
+      ansible.builtin.file:
+        path: /etc/systemd/system/cis-audit.service.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Lanzar el aviso después de cada auditoría semanal
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/cis-audit.service.d/alert.conf
+        content: |
+          [Service]
+          ExecStartPost=/usr/local/bin/cis-audit-alert
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Recargar systemd
+      ansible.builtin.systemd:
+        daemon_reload: true

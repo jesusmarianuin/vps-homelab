@@ -1,0 +1,89 @@
+# BunkerWeb: Nginx con WAF. Adaptado del ejemplo de Ansible de
+# knowledge-base/bunkerity/bunkerweb/docs/integrations.md ("Configuration management").
+- name: BunkerWeb
+  hosts: vps
+  become: true
+  vars:
+    nginx_version: "1.30.9"
+    bunkerweb_version: "1.6.20"
+    # Contenido completo de /etc/bunkerweb/variables.env
+    bunkerweb_settings:
+      MULTISITE: "yes"
+      SERVER_NAME: ""
+      HTTP_PORT: "80"
+      HTTPS_PORT: "443"
+      API_LISTEN_IP: "127.0.0.1"
+      DNS_RESOLVERS: "86.54.11.100 86.54.11.200 1.1.1.1 1.0.0.1"
+
+  tasks:
+    - name: Instalar los requisitos
+      ansible.builtin.apt:
+        name: [curl, gnupg2, ca-certificates, lsb-release, ubuntu-keyring]
+        update_cache: true
+
+    - name: Añadir la clave del repositorio oficial de Nginx
+      ansible.builtin.get_url:
+        url: https://nginx.org/keys/nginx_signing.key
+        dest: /usr/share/keyrings/nginx-archive-keyring.asc
+        mode: "0644"
+
+    - name: Añadir el repositorio oficial de Nginx
+      ansible.builtin.apt_repository:
+        repo: "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.asc] http://nginx.org/packages/ubuntu {{ ansible_facts['distribution_release'] }} nginx"
+        filename: nginx
+
+    - name: Añadir el repositorio de BunkerWeb
+      ansible.builtin.shell: curl --proto '=https' --tlsv1.2 -fsSL https://repo.bunkerweb.io/install/script.deb.sh | bash
+      args:
+        creates: /etc/apt/sources.list.d/bunkerity_bunkerweb.list
+
+    # BunkerWeb exige una versión exacta de Nginx: se instalan los dos a la vez.
+    - name: Instalar Nginx y BunkerWeb
+      ansible.builtin.apt:
+        name:
+          - "nginx={{ nginx_version }}-1~{{ ansible_facts['distribution_release'] }}"
+          - "bunkerweb={{ bunkerweb_version }}"
+        update_cache: true
+        allow_downgrade: true
+        allow_change_held_packages: true
+      environment:
+        UI_WIZARD: "no"
+
+    - name: Bloquear sus versiones, para que apt upgrade no los actualice
+      ansible.builtin.dpkg_selections:
+        name: "{{ item }}"
+        selection: hold
+      loop: [nginx, bunkerweb]
+
+    - name: Escribir la configuración de BunkerWeb
+      ansible.builtin.copy:
+        dest: /etc/bunkerweb/variables.env
+        content: |
+          {% for key, value in bunkerweb_settings.items() %}
+          {{ key }}={{ value }}
+          {% endfor %}
+        owner: root
+        group: nginx
+        mode: "0660"
+      notify: Reiniciar el programador de BunkerWeb
+
+    - name: Arrancar BunkerWeb y activarlo al inicio
+      ansible.builtin.service:
+        name: "{{ item }}"
+        state: started
+        enabled: true
+      loop: [bunkerweb, bunkerweb-scheduler]
+
+    # El hardening CIS solo deja entrar por SSH.
+    - name: Abrir los puertos web en el cortafuegos
+      community.general.ufw:
+        rule: allow
+        port: "{{ item }}"
+        proto: tcp
+      loop: ["80", "443"]
+
+  handlers:
+    - name: Reiniciar el programador de BunkerWeb
+      ansible.builtin.service:
+        name: bunkerweb-scheduler
+        state: restarted

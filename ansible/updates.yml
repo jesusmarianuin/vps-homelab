@@ -1,0 +1,15 @@
+# Actualizaciones automáticas: reinicio nocturno cuando una actualización lo pida.
+# Las actualizaciones de seguridad diarias ya vienen activas en Ubuntu.
+- name: Actualizaciones automáticas
+  hosts: vps
+  become: true
+  tasks:
+    - name: Reiniciar de madrugada si una actualización lo pide
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/52-automatic-reboot
+        content: |
+          Unattended-Upgrade::Automatic-Reboot "true";
+          Unattended-Upgrade::Automatic-Reboot-Time "04:00";
+        owner: root
+        group: root
+        mode: "0644"

@@ -1,0 +1,5 @@
+- name: Hardening CIS
+  hosts: vps
+  become: true
+  roles:
+    - role: "{{ playbook_dir }}/../knowledge-base/ansible-lockdown/UBUNTU26-CIS"

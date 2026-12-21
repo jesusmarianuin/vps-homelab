@@ -1,0 +1,19 @@
+# Actualización completa mensual. Nginx y BunkerWeb no se actualizan: sus versiones están bloqueadas.
+- name: Actualización mensual
+  hosts: vps
+  become: true
+  tasks:
+    - name: Actualizar todos los paquetes
+      ansible.builtin.apt:
+        update_cache: true
+        upgrade: dist
+        autoremove: true
+
+    - name: Comprobar si hace falta reiniciar
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: reboot_required
+
+    - name: Reiniciar si hace falta
+      ansible.builtin.reboot:
+      when: reboot_required.stat.exists

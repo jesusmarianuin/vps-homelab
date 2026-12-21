@@ -1,0 +1,52 @@
+# Auditoría CIS semanal en el VPS, con un temporizador de systemd.
+# Necesita que la auditoría se haya lanzado antes una vez desde mi ordenador,
+# porque esa primera vez instala syver y la lista de comprobaciones en /opt.
+# Referencia: knowledge-base/ansible-lockdown/UBUNTU26-CIS-Audit/run_audit.sh
+- name: Auditoría CIS semanal
+  hosts: vps
+  become: true
+  vars:
+    audit_dir: /opt/UBUNTU26-CIS-Audit
+    audit_vars_file: "{{ audit_dir }}/vars/{{ ansible_facts['hostname'] }}.yml"
+
+  tasks:
+    - name: Crear el servicio que lanza la auditoría
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/cis-audit.service
+        content: |
+          [Unit]
+          Description=Auditoría CIS (solo comprueba, no cambia nada)
+
+          [Service]
+          Type=oneshot
+          WorkingDirectory={{ audit_dir }}
+          ExecStart={{ audit_dir }}/run_audit.sh -v {{ audit_vars_file }}
+          # Borrar resultados de más de 90 días
+          ExecStartPost=/usr/bin/find /opt -maxdepth 1 -name 'audit_*.json' -mtime +90 -delete
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Crear el temporizador semanal
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/cis-audit.timer
+        content: |
+          [Unit]
+          Description=Auditoría CIS semanal
+
+          [Timer]
+          OnCalendar=Sun 03:00
+          Persistent=true
+
+          [Install]
+          WantedBy=timers.target
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Activar el temporizador
+      ansible.builtin.systemd:
+        name: cis-audit.timer
+        enabled: true
+        state: started
+        daemon_reload: true
