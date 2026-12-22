@@ -1,0 +1,57 @@
+# Dominio y certificado wildcard de Let's Encrypt con Cloudflare.
+# Ajustes sacados de knowledge-base/bunkerity/bunkerweb/docs/features.md ("Let's Encrypt").
+- name: Dominio
+  hosts: vps
+  become: true
+  # El correo y el token se piden al lanzarlo y van directos al VPS: no se guardan en el repositorio.
+  # Si ya están puestos de una vez anterior, se deja vacío y se mantienen.
+  vars_prompt:
+    - name: letsencrypt_email
+      prompt: Correo para los avisos de Let's Encrypt (vacío para no cambiarlo)
+      private: false
+      default: ""
+    - name: cloudflare_api_token
+      prompt: Token de API de Cloudflare (vacío para no cambiarlo)
+      private: true
+      default: ""
+  vars:
+    domain_settings:
+      SERVER_NAME: "jesusmn.dev"
+      AUTO_LETS_ENCRYPT: "yes"
+      LETS_ENCRYPT_CHALLENGE: "dns"
+      LETS_ENCRYPT_DNS_PROVIDER: "cloudflare"
+      # El token de Cloudflare va tal cual, no codificado en base64.
+      LETS_ENCRYPT_DNS_CREDENTIAL_DECODE_BASE64: "no"
+      USE_LETS_ENCRYPT_WILDCARD: "yes"
+
+  tasks:
+    - name: Escribir los ajustes del dominio
+      ansible.builtin.lineinfile:
+        path: /etc/bunkerweb/variables.env
+        regexp: "^{{ item.key }}="
+        line: "{{ item.key }}={{ item.value }}"
+      loop: "{{ domain_settings | dict2items }}"
+      notify: Reiniciar el programador de BunkerWeb
+
+    - name: Escribir el correo de Let's Encrypt
+      ansible.builtin.lineinfile:
+        path: /etc/bunkerweb/variables.env
+        regexp: "^EMAIL_LETS_ENCRYPT="
+        line: "EMAIL_LETS_ENCRYPT={{ letsencrypt_email }}"
+      when: letsencrypt_email | length > 0
+      notify: Reiniciar el programador de BunkerWeb
+
+    - name: Escribir el token de Cloudflare
+      ansible.builtin.lineinfile:
+        path: /etc/bunkerweb/variables.env
+        regexp: "^LETS_ENCRYPT_DNS_CREDENTIAL_ITEM="
+        line: "LETS_ENCRYPT_DNS_CREDENTIAL_ITEM=api_token {{ cloudflare_api_token }}"
+      when: cloudflare_api_token | length > 0
+      no_log: true
+      notify: Reiniciar el programador de BunkerWeb
+
+  handlers:
+    - name: Reiniciar el programador de BunkerWeb
+      ansible.builtin.service:
+        name: bunkerweb-scheduler
+        state: restarted

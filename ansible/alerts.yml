@@ -74,7 +74,7 @@
           now=$(failed "$last")
           before=$(failed "$prev")
           if [ "${now:-0}" -gt "${before:-0}" ]; then
-            printf 'Subject: [VPS homelab] Auditoria CIS: mas fallos\n\nLa auditoria CIS semanal tiene mas fallos que la anterior.\n\nAntes: %s\nAhora: %s\n\nVolver a aplicar el paso 03.\n' \
+            printf 'Subject: [VPS homelab] Auditoria CIS: mas fallos\n\nLa auditoria CIS semanal tiene mas fallos que la anterior.\n\nAntes: %s\nAhora: %s\n\nVolver a aplicar el paso 02.\n' \
               "$(summary "$prev")" "$(summary "$last")" | /usr/sbin/sendmail {{ alert_email }}
           fi
         owner: root

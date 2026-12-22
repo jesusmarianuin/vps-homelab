@@ -1,0 +1,75 @@
+# Túnel WireGuard entre el VPS (10.8.0.1) y el NAS (10.8.0.2).
+# El NAS, detrás de CGNAT, abre el túnel hacia el VPS; BunkerWeb llega por él a las aplicaciones del NAS.
+# La primera vez, sin la clave pública del NAS, crea el túnel sin el NAS y muestra la clave pública del VPS.
+- name: WireGuard
+  hosts: vps
+  become: true
+  vars:
+    wireguard_port: 51820
+    wireguard_vps_ip: 10.8.0.1
+    wireguard_nas_ip: 10.8.0.2
+
+  tasks:
+    - name: Instalar WireGuard
+      ansible.builtin.apt:
+        name: wireguard-tools
+        update_cache: true
+
+    - name: Crear la clave privada del VPS (no sale del VPS)
+      ansible.builtin.shell: umask 077 && wg genkey > /etc/wireguard/private.key
+      args:
+        creates: /etc/wireguard/private.key
+
+    - name: Leer la clave pública del VPS
+      ansible.builtin.command: sh -c "wg pubkey < /etc/wireguard/private.key"
+      register: vps_public_key
+      changed_when: false
+
+    - name: Escribir la configuración del túnel
+      ansible.builtin.copy:
+        dest: /etc/wireguard/wg0.conf
+        content: |
+          [Interface]
+          Address = {{ wireguard_vps_ip }}/24
+          ListenPort = {{ wireguard_port }}
+          PostUp = wg set %i private-key /etc/wireguard/private.key
+          {% if wireguard_nas_public_key is defined %}
+
+          [Peer]
+          # NAS
+          PublicKey = {{ wireguard_nas_public_key }}
+          AllowedIPs = {{ wireguard_nas_ip }}/32
+          {% endif %}
+        owner: root
+        group: root
+        mode: "0600"
+      notify: Reiniciar el túnel
+
+    - name: Abrir el puerto de WireGuard en el cortafuegos
+      community.general.ufw:
+        rule: allow
+        port: "{{ wireguard_port }}"
+        proto: udp
+
+    # El hardening CIS bloquea la salida por defecto: permitir la salida por el túnel hacia el NAS.
+    - name: Permitir la salida por el túnel
+      community.general.ufw:
+        rule: allow
+        direction: out
+        interface: wg0
+
+    - name: Arrancar el túnel y activarlo al inicio
+      ansible.builtin.systemd:
+        name: wg-quick@wg0
+        state: started
+        enabled: true
+
+    - name: Mostrar la clave pública del VPS, para configurar el NAS
+      ansible.builtin.debug:
+        msg: "Clave pública del VPS: {{ vps_public_key.stdout }}"
+
+  handlers:
+    - name: Reiniciar el túnel
+      ansible.builtin.systemd:
+        name: wg-quick@wg0
+        state: restarted

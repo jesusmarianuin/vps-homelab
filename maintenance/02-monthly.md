@@ -30,7 +30,7 @@ Está en [ansible/monthly-upgrade.yml](../ansible/monthly-upgrade.yml).
 
 ### Volver a aplicar el hardening
 
-Las actualizaciones a veces cambian configuraciones. Relanzar el paso 03 las devuelve a como deben estar. Tarda menos que la primera vez.
+Las actualizaciones a veces cambian configuraciones. Relanzar el paso 02 las devuelve a como deben estar. Tarda menos que la primera vez.
 
 ```bash
 ansible-playbook -i ansible/inventory.yml ansible/hardening.yml --tags level1-server
@@ -42,7 +42,11 @@ Relanzarlo también cada vez que se instale algo nuevo.
 
 Mirar las [versiones de BunkerWeb](https://github.com/bunkerity/bunkerweb/releases). Para no tener que mirarlo, seguir el repositorio en GitHub solo para versiones nuevas: *Watch → Custom → Releases*. Llega un correo con cada una.
 
-Si hay una nueva, leer sus notas, cambiar `bunkerweb_version` y, si lo pide, `nginx_version` en [ansible/bunkerweb.yml](../ansible/bunkerweb.yml), y relanzarlo:
+Si hay una versión nueva:
+
+- Mirar qué versión de Nginx exige. Lo dice la [guía de instalación en Linux](https://docs.bunkerweb.io/latest/integrations/#linux), en la frase "install NGINX X before installing BunkerWeb".
+- En [ansible/bunkerweb.yml](../ansible/bunkerweb.yml), poner esa versión en `nginx_version` y la nueva de BunkerWeb en `bunkerweb_version`.
+- Lanzar este comando en mi ordenador, desde la carpeta del repositorio. No hay que desbloquear nada antes: el playbook cambia las versiones y las vuelve a retener.
 
 ```bash
 ansible-playbook -i ansible/inventory.yml ansible/bunkerweb.yml

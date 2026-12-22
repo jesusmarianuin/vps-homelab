@@ -6,10 +6,10 @@
   vars:
     nginx_version: "1.30.9"
     bunkerweb_version: "1.6.20"
-    # Contenido completo de /etc/bunkerweb/variables.env
+    # Líneas que este archivo pone en /etc/bunkerweb/variables.env. Las demás se respetan:
+    # las del dominio las pone ansible/domain.yml.
     bunkerweb_settings:
       MULTISITE: "yes"
-      SERVER_NAME: ""
       HTTP_PORT: "80"
       HTTPS_PORT: "443"
       API_LISTEN_IP: "127.0.0.1"
@@ -56,15 +56,23 @@
       loop: [nginx, bunkerweb]
 
     - name: Escribir la configuración de BunkerWeb
-      ansible.builtin.copy:
-        dest: /etc/bunkerweb/variables.env
-        content: |
-          {% for key, value in bunkerweb_settings.items() %}
-          {{ key }}={{ value }}
-          {% endfor %}
+      ansible.builtin.lineinfile:
+        path: /etc/bunkerweb/variables.env
+        regexp: "^{{ item.key }}="
+        line: "{{ item.key }}={{ item.value }}"
+        create: true
         owner: root
         group: nginx
         mode: "0660"
+      loop: "{{ bunkerweb_settings | dict2items }}"
+      notify: Reiniciar el programador de BunkerWeb
+
+    # El archivo de ejemplo que crea BunkerWeb trae IS_LOADING=yes, que lo deja en espera.
+    - name: Quitar la línea de espera del archivo de ejemplo
+      ansible.builtin.lineinfile:
+        path: /etc/bunkerweb/variables.env
+        regexp: "^IS_LOADING="
+        state: absent
       notify: Reiniciar el programador de BunkerWeb
 
     - name: Arrancar BunkerWeb y activarlo al inicio

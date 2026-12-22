@@ -39,7 +39,7 @@ ansible-playbook -i ansible/inventory.yml ansible/updates.yml
 
 ## Auditoría CIS semanal
 
-El paso 03 aplica al servidor la lista de ajustes de seguridad del CIS (Center for Internet Security). La auditoría comprueba, sin cambiar nada, que el servidor la sigue cumpliendo. Así se detecta si una actualización o un cambio ha deshecho algo, sin esperar al mantenimiento mensual.
+El paso 02 aplica al servidor la lista de ajustes de seguridad del CIS (Center for Internet Security). La auditoría comprueba, sin cambiar nada, que el servidor la sigue cumpliendo. Así se detecta si una actualización o un cambio ha deshecho algo, sin esperar al mantenimiento mensual.
 
 La hace *syver*, un programa que se instala en el VPS, con la lista de comprobaciones de [ansible-lockdown/UBUNTU26-CIS-Audit](../knowledge-base/ansible-lockdown/UBUNTU26-CIS-Audit/README.md).
 
@@ -47,7 +47,7 @@ Todo en mi ordenador, desde la carpeta del repositorio.
 
 ### Primera auditoría
 
-Instala *syver* y la lista de comprobaciones en la carpeta `/opt` del VPS, y hace una primera auditoría. Usa el mismo archivo del paso 03, en modo solo auditoría:
+Instala *syver* y la lista de comprobaciones en la carpeta `/opt` del VPS, y hace una primera auditoría. Usa el mismo archivo del paso 02, en modo solo auditoría:
 
 ```bash
 ansible-playbook -i ansible/inventory.yml ansible/hardening.yml --tags run_audit,setup_audit -e "setup_audit=true run_audit=true audit_only=true"
@@ -83,6 +83,6 @@ Los resultados se guardan en el VPS, en `/opt`. Para ver el resumen del último:
 ssh vps-ovh 'sudo grep -E "summary-line.*Count:.*Failed" $(sudo ls -t /opt/audit_*.json | head -1) | cut -d\" -f4'
 ```
 
-Muestra una línea como `Count: 939, Failed: 9`. Si `Failed` sube respecto a la semana anterior, algo ha cambiado: volver a aplicar el paso 03.
+Muestra una línea como `Count: 939, Failed: 9`. Si `Failed` sube respecto a la semana anterior, algo ha cambiado: volver a aplicar el paso 02.
 
 Para que avise por correo cuando suban los fallos, ver [03-alerts.md](03-alerts.md).

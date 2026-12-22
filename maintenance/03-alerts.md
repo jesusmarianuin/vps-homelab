@@ -30,7 +30,7 @@ ansible-playbook -i ansible/inventory.yml ansible/alerts.yml
 
 Pregunta mi correo de Gmail y la contraseña de aplicación. La contraseña no se ve al escribirla.
 
-El puerto 587 también está en los ajustes del hardening ([ansible/host_vars/vps.yml](../ansible/host_vars/vps.yml)), para que el paso 03 no lo cierre al volver a aplicarlo.
+El puerto 587 también está en los ajustes del hardening ([ansible/host_vars/vps.yml](../ansible/host_vars/vps.yml)), para que el paso 02 no lo cierre al volver a aplicarlo.
 
 ## Enviar un correo de prueba
 
